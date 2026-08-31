@@ -1,0 +1,27 @@
+# Keep the build context small; everything here is either rebuilt inside the
+# image or must never reach it.
+.git
+.github
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.venv
+**/venv
+**/*.egg-info
+**/coverage
+**/.vitest
+.env
+.env.*
+!.env.example
+docs
+infrastructure/terraform/**/.terraform
+**/.DS_Store
+**/*.log
+data
+tmp

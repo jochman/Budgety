@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: voice-protocol
+
+resources:
+  - ../../base
+  # Queue-depth scaling for the workers. The base HPAs only cover api and web,
+  # which stay on CPU utilisation, so nothing here double-scales a deployment.
+  - ../../base/keda-scaledobjects.yaml
+
+patches:
+  - path: replicas.yaml
+  - path: hosts.yaml
+
+# Set by CI: `kustomize edit set image ...@sha256:...` pins every deployment to
+# the exact digest that passed the pipeline.
+images:
+  - name: ghcr.io/example/voice-protocol-api
+    newName: ghcr.io/example/voice-protocol-api
+    newTag: latest
+  - name: ghcr.io/example/voice-protocol-web
+    newName: ghcr.io/example/voice-protocol-web
+    newTag: latest
+  - name: ghcr.io/example/voice-protocol-worker-ai
+    newName: ghcr.io/example/voice-protocol-worker-ai
+    newTag: latest

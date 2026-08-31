@@ -1,0 +1,41 @@
+# GPU overlay for the AI workers.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml \
+#     --profile ai up --build -d
+#
+# Requires an NVIDIA driver on the host plus the NVIDIA Container Toolkit.
+# Rebuilds worker-ai against the CUDA PyTorch wheels; the CPU stack is untouched.
+
+services:
+  worker-transcription:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu124
+    image: voice-protocol/worker-ai:dev-cuda
+    environment:
+      WHISPER_DEVICE: cuda
+      WHISPER_COMPUTE_TYPE: float16
+      NVIDIA_VISIBLE_DEVICES: all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  worker-diarization:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu124
+    image: voice-protocol/worker-ai:dev-cuda
+    environment:
+      DIARIZATION_DEVICE: cuda
+      NVIDIA_VISIBLE_DEVICES: all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -1,0 +1,17 @@
+# Copy to production.tfvars and fill in. db_password belongs in the environment
+# (TF_VAR_db_password) or a secrets manager data source, never in this file.
+
+region      = "eu-central-1"
+environment = "production"
+
+vpc_id                     = "vpc-0123456789abcdef0"
+private_subnet_ids         = ["subnet-0aaa", "subnet-0bbb", "subnet-0ccc"]
+eks_node_security_group_id = "sg-0123456789abcdef0"
+eks_oidc_provider_arn      = "arn:aws:iam::000000000000:oidc-provider/oidc.eks.eu-central-1.amazonaws.com/id/EXAMPLED539D4633E53DE1B716D3041E"
+eks_oidc_provider_url      = "oidc.eks.eu-central-1.amazonaws.com/id/EXAMPLED539D4633E53DE1B716D3041E"
+
+bucket_name = "voice-protocol-prod-recordings"
+web_origins = ["https://app.voiceprotocol.example"]
+
+db_instance_class = "db.t4g.medium"
+redis_node_type   = "cache.t4g.small"

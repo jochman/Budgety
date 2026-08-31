@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /meetings
+Disallow: /settings
+Disallow: /api
+Allow: /$

@@ -1,0 +1,61 @@
+# Public entrypoints. The frontend is the only thing users hit directly; the
+# API host exists for integrations and can be dropped entirely if you do not
+# need it, since the browser always reaches the API through the Next.js proxy.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voice-protocol-web
+  namespace: voice-protocol
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Recordings are uploaded straight to object storage with presigned URLs,
+    # so nothing large ever traverses this ingress. Keep the limit small.
+    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [app.example.com]
+      secretName: voice-protocol-web-tls
+  rules:
+    - host: app.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: voice-protocol-web
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voice-protocol-api
+  namespace: voice-protocol
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
+    # Processing status is Server-Sent Events: buffering would hold every
+    # update until the stream closed.
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [api.example.com]
+      secretName: voice-protocol-api-tls
+  rules:
+    - host: api.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: voice-protocol-api
+                port:
+                  name: http

@@ -1,0 +1,257 @@
+# CPU worker roles. All three run the API image (no torch, no whisper) and
+# differ only in WORKER_ROLE, which selects the queue and the imported tasks.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-worker-media
+  namespace: voice-protocol
+  labels:
+    app.kubernetes.io/name: voice-protocol
+    app.kubernetes.io/component: worker-media
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: voice-protocol
+      app.kubernetes.io/component: worker-media
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: voice-protocol
+        app.kubernetes.io/component: worker-media
+    spec:
+      serviceAccountName: voice-protocol-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/example/voice-protocol-api:latest
+          command: ["/usr/local/bin/entrypoint-worker.sh"]
+          env:
+            - name: SERVICE_NAME
+              value: worker-media
+            - name: WORKER_ROLE
+              value: media
+            - name: WORKER_CONCURRENCY
+              value: "2"
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              cpu: "3"
+              memory: 3Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # ffmpeg needs real scratch space: a three-hour meeting decodes to
+            # several GB of PCM before it is re-encoded and uploaded.
+            - name: scratch
+              mountPath: /tmp
+      volumes:
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      # Long enough for an in-flight preprocess to finish rather than be retried.
+      terminationGracePeriodSeconds: 600
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-worker-analysis
+  namespace: voice-protocol
+  labels:
+    app.kubernetes.io/name: voice-protocol
+    app.kubernetes.io/component: worker-analysis
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: voice-protocol
+      app.kubernetes.io/component: worker-analysis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: voice-protocol
+        app.kubernetes.io/component: worker-analysis
+    spec:
+      serviceAccountName: voice-protocol-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/example/voice-protocol-api:latest
+          command: ["/usr/local/bin/entrypoint-worker.sh"]
+          env:
+            - name: SERVICE_NAME
+              value: worker-analysis
+            - name: WORKER_ROLE
+              value: analysis
+            # LLM calls are network bound, so oversubscribe the CPU.
+            - name: WORKER_CONCURRENCY
+              value: "4"
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      terminationGracePeriodSeconds: 300
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-worker-maintenance
+  namespace: voice-protocol
+  labels:
+    app.kubernetes.io/name: voice-protocol
+    app.kubernetes.io/component: worker-maintenance
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: voice-protocol
+      app.kubernetes.io/component: worker-maintenance
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: voice-protocol
+        app.kubernetes.io/component: worker-maintenance
+    spec:
+      serviceAccountName: voice-protocol-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/example/voice-protocol-api:latest
+          command: ["/usr/local/bin/entrypoint-worker.sh"]
+          env:
+            - name: SERVICE_NAME
+              value: worker-maintenance
+            - name: WORKER_ROLE
+              value: maintenance
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+# Exactly one scheduler, ever: a second replica would double every periodic
+# task. Recreate (not RollingUpdate) keeps that true during a rollout.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-beat
+  namespace: voice-protocol
+  labels:
+    app.kubernetes.io/name: voice-protocol
+    app.kubernetes.io/component: beat
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: voice-protocol
+      app.kubernetes.io/component: beat
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: voice-protocol
+        app.kubernetes.io/component: beat
+    spec:
+      serviceAccountName: voice-protocol-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: beat
+          image: ghcr.io/example/voice-protocol-api:latest
+          command: ["/usr/local/bin/entrypoint-worker.sh"]
+          env:
+            - name: SERVICE_NAME
+              value: beat
+            - name: WORKER_ROLE
+              value: beat
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            # celery beat writes its schedule database here.
+            - name: state
+              mountPath: /tmp
+      volumes:
+        - name: state
+          emptyDir: {}

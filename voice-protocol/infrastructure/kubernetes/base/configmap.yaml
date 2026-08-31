@@ -1,0 +1,57 @@
+# Non-secret configuration. Everything credential-bearing lives in the
+# voice-protocol secret (see secret.example.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: voice-protocol-config
+  namespace: voice-protocol
+data:
+  ENVIRONMENT: "production"
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+
+  # Postgres and Redis are managed services in production (RDS/ElastiCache);
+  # only the hostnames differ per environment.
+  DB_POOL_SIZE: "10"
+  DB_MAX_OVERFLOW: "20"
+  DB_POOL_RECYCLE_SECONDS: "1800"
+
+  CORS_ORIGINS: "https://app.example.com"
+  TRUSTED_HOSTS: "api.example.com"
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_REQUESTS: "300"
+  RATE_LIMIT_WINDOW_SECONDS: "60"
+
+  S3_BUCKET: "voice-protocol-prod"
+  S3_REGION: "eu-central-1"
+  S3_USE_PATH_STYLE: "false"
+  PRESIGN_UPLOAD_TTL_SECONDS: "900"
+  PRESIGN_DOWNLOAD_TTL_SECONDS: "600"
+  MAX_UPLOAD_SIZE_GB: "5"
+
+  # Transcription and diarization run on GPU nodes only, so the API enqueues to
+  # the _gpu queues and no CPU worker ever subscribes to them.
+  QUEUE_MEDIA: "media"
+  QUEUE_TRANSCRIPTION: "transcription_gpu"
+  QUEUE_DIARIZATION: "diarization_gpu"
+  QUEUE_ANALYSIS: "analysis"
+  QUEUE_MAINTENANCE: "maintenance"
+
+  WHISPER_MODEL: "large-v3"
+  WHISPER_DEVICE: "cuda"
+  WHISPER_COMPUTE_TYPE: "float16"
+  WHISPER_VAD_FILTER: "true"
+  WHISPER_WORD_TIMESTAMPS: "true"
+  WHISPER_DOWNLOAD_ROOT: "/models/whisper"
+
+  DIARIZATION_MODEL: "pyannote/speaker-diarization-community-1"
+  DIARIZATION_DEVICE: "cuda"
+
+  LLM_MODEL: "gpt-4o-mini"
+  LLM_TIMEOUT: "180"
+  LLM_CONTEXT_TOKENS: "32000"
+  LLM_CHUNK_TOKENS: "6000"
+
+  RETENTION_SWEEP_INTERVAL_SECONDS: "3600"
+  METRICS_ENABLED: "true"
+  OTEL_ENABLED: "false"

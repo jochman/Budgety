@@ -1,0 +1,218 @@
+# Transcription and diarization on GPU nodes.
+#
+# These are the only pods that need the multi-gigabyte AI image and a GPU, so
+# they are scheduled onto a dedicated, tainted node group. Everything else
+# stays on cheap CPU nodes and never pulls torch.
+#
+# Model weights live on a shared ReadWriteMany volume so a scaled-up replica
+# starts from a warm cache instead of re-downloading several GB from Hugging
+# Face. On EKS this is an EFS access point; swap the storage class to match
+# your cluster. If ReadWriteMany is unavailable, drop the PVC and use the
+# warm-models init container with a per-node hostPath instead.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: voice-protocol-models
+  namespace: voice-protocol
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: efs-sc
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-worker-transcription
+  namespace: voice-protocol
+  labels:
+    app.kubernetes.io/name: voice-protocol
+    app.kubernetes.io/component: worker-transcription
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: voice-protocol
+      app.kubernetes.io/component: worker-transcription
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: voice-protocol
+        app.kubernetes.io/component: worker-transcription
+    spec:
+      serviceAccountName: voice-protocol-api
+      nodeSelector:
+        voice-protocol.io/gpu: "true"
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      initContainers:
+        # Download the weights before the worker registers with the broker, so
+        # a pod never accepts a job it then makes the user wait 10 minutes for.
+        - name: warm-models
+          image: ghcr.io/example/voice-protocol-worker-ai:latest
+          command: ["python", "/usr/local/bin/warm-models.py"]
+          env:
+            - name: WORKER_ROLE
+              value: transcription
+            # Pull the weights on CPU: the init container has no GPU allocated.
+            - name: WHISPER_DEVICE
+              value: cpu
+            - name: WHISPER_COMPUTE_TYPE
+              value: int8
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+            limits:
+              cpu: "2"
+              memory: 8Gi
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      containers:
+        - name: worker
+          image: ghcr.io/example/voice-protocol-worker-ai:latest
+          command: ["/usr/local/bin/entrypoint-worker.sh"]
+          env:
+            - name: SERVICE_NAME
+              value: worker-transcription
+            - name: WORKER_ROLE
+              value: transcription
+            # One model per process; a second concurrent task doubles VRAM.
+            - name: WORKER_POOL
+              value: solo
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              nvidia.com/gpu: 1
+            limits:
+              cpu: "4"
+              memory: 16Gi
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: scratch
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: voice-protocol-models
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      # A long meeting can transcribe for well over an hour; acks are late, so
+      # a killed pod re-queues the job, but finishing is much cheaper.
+      terminationGracePeriodSeconds: 3600
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-worker-diarization
+  namespace: voice-protocol
+  labels:
+    app.kubernetes.io/name: voice-protocol
+    app.kubernetes.io/component: worker-diarization
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: voice-protocol
+      app.kubernetes.io/component: worker-diarization
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: voice-protocol
+        app.kubernetes.io/component: worker-diarization
+    spec:
+      serviceAccountName: voice-protocol-api
+      nodeSelector:
+        voice-protocol.io/gpu: "true"
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      initContainers:
+        - name: warm-models
+          image: ghcr.io/example/voice-protocol-worker-ai:latest
+          command: ["python", "/usr/local/bin/warm-models.py"]
+          env:
+            - name: WORKER_ROLE
+              value: diarization
+            - name: DIARIZATION_DEVICE
+              value: cpu
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+            limits:
+              cpu: "2"
+              memory: 8Gi
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      containers:
+        - name: worker
+          image: ghcr.io/example/voice-protocol-worker-ai:latest
+          command: ["/usr/local/bin/entrypoint-worker.sh"]
+          env:
+            - name: SERVICE_NAME
+              value: worker-diarization
+            - name: WORKER_ROLE
+              value: diarization
+            - name: WORKER_POOL
+              value: solo
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: "2"
+              memory: 8Gi
+              nvidia.com/gpu: 1
+            limits:
+              cpu: "4"
+              memory: 16Gi
+              nvidia.com/gpu: 1
+          volumeMounts:
+            - name: models
+              mountPath: /models
+            - name: scratch
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: voice-protocol-models
+        - name: scratch
+          emptyDir:
+            sizeLimit: 20Gi
+      terminationGracePeriodSeconds: 3600

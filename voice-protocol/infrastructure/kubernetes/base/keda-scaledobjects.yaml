@@ -1,0 +1,118 @@
+# Queue-depth autoscaling (optional; requires KEDA).
+#
+# CPU utilisation is the wrong signal for AI workers: a GPU pod sits near-idle
+# on CPU while saturating the accelerator, and an empty queue should scale the
+# expensive node group to zero rather than keep it warm. KEDA scales on the
+# Redis list length of each Celery queue instead.
+#
+#   helm repo add kedacore https://kedacore.github.io/charts
+#   helm install keda kedacore/keda --namespace keda --create-namespace
+#
+# Delete the HorizontalPodAutoscaler objects for any deployment you hand to
+# KEDA: a ScaledObject creates its own and the two would fight.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: voice-protocol-redis
+  namespace: voice-protocol
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: voice-protocol-secrets
+      key: REDIS_PASSWORD
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: voice-protocol-worker-transcription
+  namespace: voice-protocol
+spec:
+  scaleTargetRef:
+    name: voice-protocol-worker-transcription
+  # Scale to zero: GPU nodes are the single largest cost in this system.
+  minReplicaCount: 0
+  maxReplicaCount: 8
+  pollingInterval: 15
+  # Model load plus a long transcription; do not yank a pod out from under one.
+  cooldownPeriod: 900
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 900
+  triggers:
+    - type: redis
+      metadata:
+        addressFromEnv: REDIS_HOST_PORT
+        listName: transcription_gpu
+        listLength: "1"
+      authenticationRef:
+        name: voice-protocol-redis
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: voice-protocol-worker-diarization
+  namespace: voice-protocol
+spec:
+  scaleTargetRef:
+    name: voice-protocol-worker-diarization
+  minReplicaCount: 0
+  maxReplicaCount: 8
+  pollingInterval: 15
+  cooldownPeriod: 900
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 900
+  triggers:
+    - type: redis
+      metadata:
+        addressFromEnv: REDIS_HOST_PORT
+        listName: diarization_gpu
+        listLength: "1"
+      authenticationRef:
+        name: voice-protocol-redis
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: voice-protocol-worker-media
+  namespace: voice-protocol
+spec:
+  scaleTargetRef:
+    name: voice-protocol-worker-media
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  pollingInterval: 15
+  cooldownPeriod: 300
+  triggers:
+    - type: redis
+      metadata:
+        addressFromEnv: REDIS_HOST_PORT
+        listName: media
+        listLength: "2"
+      authenticationRef:
+        name: voice-protocol-redis
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: voice-protocol-worker-analysis
+  namespace: voice-protocol
+spec:
+  scaleTargetRef:
+    name: voice-protocol-worker-analysis
+  minReplicaCount: 1
+  maxReplicaCount: 20
+  pollingInterval: 15
+  cooldownPeriod: 300
+  triggers:
+    - type: redis
+      metadata:
+        addressFromEnv: REDIS_HOST_PORT
+        listName: analysis
+        listLength: "4"
+      authenticationRef:
+        name: voice-protocol-redis

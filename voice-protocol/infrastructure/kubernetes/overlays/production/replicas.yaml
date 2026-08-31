@@ -1,0 +1,22 @@
+# KEDA owns the worker replica counts once it is installed; these are the
+# starting points it scales from.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-api
+spec:
+  replicas: 4
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-web
+spec:
+  replicas: 3
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-worker-media
+spec:
+  replicas: 3

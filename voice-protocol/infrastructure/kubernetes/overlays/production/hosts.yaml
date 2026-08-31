@@ -1,0 +1,62 @@
+# Every environment-specific hostname in one place. Change these three files
+# and the overlay is ready for a new domain.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: voice-protocol-config
+data:
+  CORS_ORIGINS: "https://app.voiceprotocol.example"
+  TRUSTED_HOSTS: "api.voiceprotocol.example"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-protocol-web
+spec:
+  template:
+    spec:
+      containers:
+        - name: web
+          env:
+            - name: NEXTAUTH_URL
+              value: https://app.voiceprotocol.example
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voice-protocol-web
+spec:
+  tls:
+    - hosts: [app.voiceprotocol.example]
+      secretName: voice-protocol-web-tls
+  rules:
+    - host: app.voiceprotocol.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: voice-protocol-web
+                port:
+                  name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voice-protocol-api
+spec:
+  tls:
+    - hosts: [api.voiceprotocol.example]
+      secretName: voice-protocol-api-tls
+  rules:
+    - host: api.voiceprotocol.example
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: voice-protocol-api
+                port:
+                  name: http

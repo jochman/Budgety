@@ -1,0 +1,60 @@
+# Schema migrations run exactly once per release, before the new API replicas
+# roll out. With Helm this becomes a pre-upgrade hook; with plain kubectl,
+# apply this Job and wait for completion before applying the deployments.
+#
+#   kubectl -n voice-protocol delete job voice-protocol-migrate --ignore-not-found
+#   kubectl -n voice-protocol apply -f migrate-job.yaml
+#   kubectl -n voice-protocol wait --for=condition=complete job/voice-protocol-migrate --timeout=10m
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: voice-protocol-migrate
+  namespace: voice-protocol
+  labels:
+    app.kubernetes.io/name: voice-protocol
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: voice-protocol
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alembic
+          image: ghcr.io/example/voice-protocol-api:latest
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: SERVICE_NAME
+              value: migrate
+          envFrom:
+            - configMapRef:
+                name: voice-protocol-config
+            - secretRef:
+                name: voice-protocol-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
