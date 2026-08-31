@@ -115,7 +115,7 @@ export function SignInForm({ callbackUrl, googleEnabled, initialError }: SignInF
     });
   });
 
-  const useLinkToken = async () => {
+  const continueWithLinkToken = async () => {
     if (!linkToken) return;
     const result = await signIn('magic-link', { token: linkToken, redirect: false });
     if (result?.error) {
@@ -232,7 +232,7 @@ export function SignInForm({ callbackUrl, googleEnabled, initialError }: SignInF
               <Mail /> Email me a sign-in link
             </Button>
             {linkToken ? (
-              <Button type="button" className="w-full" onClick={() => void useLinkToken()}>
+              <Button type="button" className="w-full" onClick={() => void continueWithLinkToken()}>
                 Continue with the development link
               </Button>
             ) : null}

@@ -56,6 +56,16 @@ export function hasSupportedExtension(filename: string): boolean {
   return ACCEPTED_EXTENSIONS.includes(extension);
 }
 
+/**
+ * `null` means "let diarization decide". Anything out of range is treated the
+ * same way rather than being sent to the pipeline as a bogus constraint.
+ */
+export function resolveExpectedSpeakers(choice: string, custom: string): number | null {
+  if (choice === 'auto') return null;
+  const parsed = Number.parseInt(choice === 'custom' ? custom : choice, 10);
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 50 ? parsed : null;
+}
+
 export function NewMeetingPanel({ workspaceId }: { workspaceId?: string }) {
   const router = useRouter();
   const createMeeting = useCreateMeeting();
@@ -83,12 +93,10 @@ export function NewMeetingPanel({ workspaceId }: { workspaceId?: string }) {
     setTitle((current) => current || titleFromFilename(incoming.name));
   }, []);
 
-  const expectedSpeakers = React.useMemo(() => {
-    if (speakerChoice === 'auto') return null;
-    const raw = speakerChoice === 'custom' ? customSpeakers : speakerChoice;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed) && parsed >= 1 && parsed <= 50 ? parsed : null;
-  }, [customSpeakers, speakerChoice]);
+  const expectedSpeakers = React.useMemo(
+    () => resolveExpectedSpeakers(speakerChoice, customSpeakers),
+    [customSpeakers, speakerChoice],
+  );
 
   const startMeeting = async (source: Blob, filename: string, meetingTitle: string) => {
     const meeting = await createMeeting.mutateAsync({
