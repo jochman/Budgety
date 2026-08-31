@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import redis
@@ -49,10 +50,8 @@ def publish_queue_depth() -> dict[str, int]:
         logger.warning("maintenance.queue_depth_failed", error=str(exc)[:200])
     finally:
         if client is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.close()
-            except Exception:  # noqa: BLE001
-                pass
 
     from app.ai.devices import gpu_utilization as read_gpu
 

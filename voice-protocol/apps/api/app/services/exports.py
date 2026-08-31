@@ -127,7 +127,12 @@ def _markdown_section(title: str, items: list[ExportItem], options: ExportOption
 def _markdown_actions(items: list[ExportItem], options: ExportOptions) -> list[str]:
     if not items:
         return []
-    lines = ["## Action items", "", "| Owner | Action | Due | Status | Source |", "| --- | --- | --- | --- | --- |"]
+    lines = [
+        "## Action items",
+        "",
+        "| Owner | Action | Due | Status | Source |",
+        "| --- | --- | --- | --- | --- |",
+    ]
     for item in items:
         owner = item.extra.get("owner") or "—"
         due = item.extra.get("due") or "—"
@@ -362,9 +367,7 @@ def to_pdf(data: MeetingExport, options: ExportOptions) -> bytes:
                 else ""
             )
             due = f" (due {item.extra['due']})" if item.extra.get("due") else ""
-            entries.append(
-                ListItem(Paragraph(_escape(f"{prefix}{item.text}{due}{suffix}"), body))
-            )
+            entries.append(ListItem(Paragraph(_escape(f"{prefix}{item.text}{due}{suffix}"), body)))
         story.append(ListFlowable(entries, bulletType="bullet"))
 
     if data.next_steps:
@@ -385,7 +388,9 @@ def to_pdf(data: MeetingExport, options: ExportOptions) -> bytes:
                 else ""
             )
             story.append(
-                Paragraph(f"<b>{_escape(segment.speaker + stamp)}</b>: {_escape(segment.text)}", body)
+                Paragraph(
+                    f"<b>{_escape(segment.speaker + stamp)}</b>: {_escape(segment.text)}", body
+                )
             )
 
     document.build(story)
@@ -393,9 +398,4 @@ def to_pdf(data: MeetingExport, options: ExportOptions) -> bytes:
 
 
 def _escape(text: str) -> str:
-    return (
-        (text or "")
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-    )
+    return (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

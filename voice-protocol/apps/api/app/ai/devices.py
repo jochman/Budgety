@@ -90,9 +90,7 @@ def resolve_torch_device(requested: str) -> str:
             device = "mps"
         else:
             device = "cpu"
-    elif device == "cuda" and not has_cuda():
-        device = "cpu"
-    elif device == "mps" and not has_mps():
+    elif device == "cuda" and not has_cuda() or device == "mps" and not has_mps():
         device = "cpu"
     logger.info("ai.device_selected", component="diarization", device=device)
     return device

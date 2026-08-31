@@ -73,7 +73,9 @@ def extension_for(filename: str, content_type: str | None) -> str:
     )
 
 
-def validate_upload_request(filename: str, content_type: str | None, size_bytes: int, max_bytes: int) -> str:
+def validate_upload_request(
+    filename: str, content_type: str | None, size_bytes: int, max_bytes: int
+) -> str:
     """Validate extension, MIME type and size; returns the normalised extension."""
     normalized_type = (content_type or "").split(";")[0].strip().lower()
     if normalized_type and normalized_type not in ALLOWED_MIME_TYPES:

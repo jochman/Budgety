@@ -7,7 +7,7 @@ here using a shared internal secret that never reaches the client.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Header, Request
 
@@ -16,7 +16,12 @@ from app.api.rate_limit import rate_limit
 from app.core.config import settings
 from app.core.errors import ForbiddenError, UnauthenticatedError
 from app.core.logging import get_logger
-from app.core.security import create_access_token, create_magic_link_token, decode_token, verify_password
+from app.core.security import (
+    create_access_token,
+    create_magic_link_token,
+    decode_token,
+    verify_password,
+)
 from app.db.models import User
 from app.schemas.auth import (
     LoginRequest,
@@ -73,7 +78,7 @@ async def login(request: Request, payload: LoginRequest, session: DbSession) -> 
         raise UnauthenticatedError("Invalid email or password.")
     if not user.is_active:
         raise ForbiddenError("This account has been deactivated.")
-    user.last_login_at = datetime.now(timezone.utc)
+    user.last_login_at = datetime.now(UTC)
     await session.commit()
     return await _token_response(session, user)
 
@@ -104,7 +109,7 @@ async def verify_magic_link(
     user = await accounts.get_user_by_email(session, str(claims.get("sub")))
     if user is None:
         raise UnauthenticatedError("This sign-in link is no longer valid.")
-    user.last_login_at = datetime.now(timezone.utc)
+    user.last_login_at = datetime.now(UTC)
     await session.commit()
     return await _token_response(session, user)
 

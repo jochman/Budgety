@@ -33,14 +33,14 @@ async def _speaker_names(session: AsyncSession, meeting_id: uuid.UUID) -> dict[u
         .scalars()
         .all()
     )
-    return {
-        speaker.id: speaker.display_name or speaker.diarization_label for speaker in speakers
-    }
+    return {speaker.id: speaker.display_name or speaker.diarization_label for speaker in speakers}
 
 
 def _action_out(item: ActionItem, names: dict[uuid.UUID, str]) -> ActionItemOut:
     payload = ActionItemOut.model_validate(item)
-    payload.owner_name = names.get(item.owner_speaker_id) if item.owner_speaker_id else item.owner_text
+    payload.owner_name = (
+        names.get(item.owner_speaker_id) if item.owner_speaker_id else item.owner_text
+    )
     return payload
 
 

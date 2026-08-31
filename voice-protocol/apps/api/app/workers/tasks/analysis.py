@@ -6,7 +6,6 @@ existing speaker-labelled transcript and regenerates the derived outputs.
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 from app.core.errors import ErrorCode, ProcessingError
@@ -18,7 +17,7 @@ from app.llm.factory import get_llm_provider
 from app.services import analysis_store
 from app.services.analysis import analyze_meeting
 from app.workers.celery_app import TASK_ANALYZE, celery_app
-from app.workers.tasks.base import stage_execution
+from app.workers.tasks.base import run_async, stage_execution
 
 logger = get_logger(__name__)
 
@@ -37,12 +36,12 @@ def analyze(self: Any, meeting_id: str, force: bool = False) -> None:
         ctx.progress(0.1)
         provider = get_llm_provider()
         try:
-            result = asyncio.run(analyze_meeting(request, provider))
+            result = run_async(analyze_meeting(request, provider))
         finally:
             close = getattr(provider, "aclose", None)
             if close is not None:
                 try:
-                    asyncio.run(close())
+                    run_async(close())
                 except Exception:  # noqa: BLE001 - closing must not mask failures
                     logger.debug("analysis.provider_close_failed")
         ctx.progress(0.9)

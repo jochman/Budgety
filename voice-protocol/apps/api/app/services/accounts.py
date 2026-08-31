@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -98,7 +98,7 @@ async def ensure_oauth_user(
         if user is not None:
             if avatar_url and not user.avatar_url:
                 user.avatar_url = avatar_url
-            user.last_login_at = datetime.now(timezone.utc)
+            user.last_login_at = datetime.now(UTC)
             await session.flush()
             return user
 
@@ -119,7 +119,7 @@ async def ensure_oauth_user(
             metadata_json={"email": email},
         )
     )
-    user.last_login_at = datetime.now(timezone.utc)
+    user.last_login_at = datetime.now(UTC)
     await session.flush()
     return user
 
@@ -134,6 +134,4 @@ async def ensure_workspace_for_user(session: AsyncSession, user: User) -> Worksp
         workspace = await session.get(Workspace, membership.workspace_id)
         if workspace is not None:
             return workspace
-    return await create_workspace(
-        session, name=f"{user.name or 'Personal'} workspace", owner=user
-    )
+    return await create_workspace(session, name=f"{user.name or 'Personal'} workspace", owner=user)

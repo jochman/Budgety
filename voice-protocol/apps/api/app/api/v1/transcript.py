@@ -23,7 +23,9 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/meetings", tags=["transcript"])
 
 
-async def _speaker_names(session: AsyncSession, meeting_id: uuid.UUID) -> dict[uuid.UUID, tuple[str, str]]:
+async def _speaker_names(
+    session: AsyncSession, meeting_id: uuid.UUID
+) -> dict[uuid.UUID, tuple[str, str]]:
     speakers = (
         (await session.execute(select(Speaker).where(Speaker.meeting_id == meeting_id)))
         .scalars()

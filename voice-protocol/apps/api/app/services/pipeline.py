@@ -9,7 +9,7 @@ model.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -49,7 +49,18 @@ STAGE_TASKS: dict[ProcessingStage, str] = {
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
+
+
+def elapsed_seconds(start: datetime | None, end: datetime) -> float | None:
+    """Duration in seconds, tolerating naive timestamps from SQLite."""
+    if start is None:
+        return None
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=UTC)
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=UTC)
+    return (end - start).total_seconds()
 
 
 def _stage_index(stage: ProcessingStage) -> int:
@@ -73,7 +84,9 @@ def get_meeting_for_update(session: Session, meeting_id: uuid.UUID) -> Meeting:
     return meeting
 
 
-def get_job(session: Session, meeting_id: uuid.UUID, stage: ProcessingStage) -> ProcessingJob | None:
+def get_job(
+    session: Session, meeting_id: uuid.UUID, stage: ProcessingStage
+) -> ProcessingJob | None:
     return session.execute(
         select(ProcessingJob).where(
             ProcessingJob.meeting_id == meeting_id, ProcessingJob.stage == stage.value
@@ -93,9 +106,11 @@ def get_or_create_job(
 
 
 def list_jobs(session: Session, meeting_id: uuid.UUID) -> list[ProcessingJob]:
-    jobs = session.execute(
-        select(ProcessingJob).where(ProcessingJob.meeting_id == meeting_id)
-    ).scalars().all()
+    jobs = (
+        session.execute(select(ProcessingJob).where(ProcessingJob.meeting_id == meeting_id))
+        .scalars()
+        .all()
+    )
     order = {stage.value: index for index, stage in enumerate(PIPELINE_ORDER)}
     return sorted(jobs, key=lambda job: order.get(job.stage, 99))
 
@@ -106,12 +121,16 @@ def ensure_jobs(session: Session, meeting_id: uuid.UUID) -> list[ProcessingJob]:
 
 def check_prerequisites(session: Session, meeting: Meeting, stage: ProcessingStage) -> None:
     """Refuse to start a stage whose inputs do not exist yet."""
-    if stage != ProcessingStage.PREPROCESS and not meeting.recording_object_key:
+    if stage == ProcessingStage.PREPROCESS and not meeting.recording_object_key:
         raise StageNotReadyError("Upload a recording before processing this meeting.")
-    if stage in {
-        ProcessingStage.TRANSCRIPTION,
-        ProcessingStage.DIARIZATION,
-    } and not meeting.normalized_audio_object_key:
+    if (
+        stage
+        in {
+            ProcessingStage.TRANSCRIPTION,
+            ProcessingStage.DIARIZATION,
+        }
+        and not meeting.normalized_audio_object_key
+    ):
         raise StageNotReadyError(
             "Audio preparation has not completed yet.",
             extra={"required_stage": ProcessingStage.PREPROCESS.value},
@@ -190,9 +209,7 @@ def enqueue_stage(
     return job
 
 
-def start_processing(
-    session: Session, meeting: Meeting, *, force: bool = False
-) -> ProcessingJob:
+def start_processing(session: Session, meeting: Meeting, *, force: bool = False) -> ProcessingJob:
     """Entry point used by ``POST /meetings/{id}/process``."""
     ensure_jobs(session, meeting.id)
     active = next(
@@ -268,8 +285,7 @@ def mark_succeeded(
     job.status = JobStatus.SUCCEEDED
     job.progress = 1.0
     job.completed_at = _now()
-    if job.started_at:
-        job.duration_seconds = (job.completed_at - job.started_at).total_seconds()
+    job.duration_seconds = elapsed_seconds(job.started_at, job.completed_at)
     job.result_meta = result_meta
     job.error = None
     job.error_code = None

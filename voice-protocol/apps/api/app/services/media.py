@@ -27,7 +27,9 @@ class MediaInfo:
     format_name: str | None = None
 
 
-def _run(command: list[str], *, timeout: int = FFMPEG_TIMEOUT_SECONDS) -> subprocess.CompletedProcess:
+def _run(
+    command: list[str], *, timeout: int = FFMPEG_TIMEOUT_SECONDS
+) -> subprocess.CompletedProcess:
     logger.debug("media.command", command=" ".join(command[:6]) + " ...")
     try:
         return subprocess.run(  # noqa: S603 - command list is built internally
@@ -88,7 +90,9 @@ def probe(path: str) -> MediaInfo:
     )
 
 
-def normalize_to_wav(source_path: str, destination_path: str | None = None) -> tuple[str, MediaInfo]:
+def normalize_to_wav(
+    source_path: str, destination_path: str | None = None
+) -> tuple[str, MediaInfo]:
     """Downmix to mono 16 kHz PCM WAV, the format both AI stages expect."""
     info = probe(source_path)
     if not info.has_audio:

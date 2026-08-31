@@ -81,9 +81,7 @@ class OpenAICompatibleProvider(LLMProvider):
         return {"authorization": f"Bearer {self.api_key}", "content-type": "application/json"}
 
     async def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
-        response = await self.client.post(
-            self._endpoint(), headers=self._headers(), json=payload
-        )
+        response = await self.client.post(self._endpoint(), headers=self._headers(), json=payload)
         if response.status_code >= 400:
             llm_requests_total.labels(model=self.model, outcome="http_error").inc()
             raise LLMOutputError(

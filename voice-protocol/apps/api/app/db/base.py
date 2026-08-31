@@ -7,7 +7,7 @@ SQLite during tests (JSONB/UUID variants are applied per dialect).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import DateTime, MetaData, Uuid, func
@@ -28,7 +28,7 @@ UUIDType = Uuid(as_uuid=True)
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Base(DeclarativeBase):

@@ -64,7 +64,9 @@ class JobStatus(StrEnum):
     SKIPPED = "skipped"
 
 
-ACTIVE_JOB_STATUSES = {JobStatus.PENDING, JobStatus.QUEUED, JobStatus.RUNNING}
+# "Active" means the broker already owns the job. PENDING jobs exist as
+# placeholders for stages that have not been scheduled yet.
+ACTIVE_JOB_STATUSES = {JobStatus.QUEUED, JobStatus.RUNNING}
 
 
 class ActionItemStatus(StrEnum):

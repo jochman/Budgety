@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from collections.abc import MutableMapping
 from contextvars import ContextVar
 from typing import Any
 
@@ -18,7 +19,9 @@ job_id_ctx: ContextVar[str | None] = ContextVar("job_id", default=None)
 _configured = False
 
 
-def _context_processor(_: Any, __: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+def _context_processor(
+    _: Any, __: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
     for key, ctx in (
         ("request_id", request_id_ctx),
         ("meeting_id", meeting_id_ctx),

@@ -91,15 +91,11 @@ async def presign_upload(
         part_size = math.ceil(payload.size_bytes / 10000)
         part_count = math.ceil(payload.size_bytes / part_size)
 
-    upload_id = await run_in_threadpool(
-        storage.create_multipart_upload, object_key, content_type
-    )
+    upload_id = await run_in_threadpool(storage.create_multipart_upload, object_key, content_type)
     parts = [
         PresignedPart(
             part_number=number,
-            url=await run_in_threadpool(
-                storage.presign_upload_part, object_key, upload_id, number
-            ),
+            url=await run_in_threadpool(storage.presign_upload_part, object_key, upload_id, number),
         )
         for number in range(1, part_count + 1)
     ]
@@ -121,7 +117,9 @@ async def presign_upload(
 
 
 @router.post("/abort", response_model=OkResponse)
-async def abort_upload(payload: UploadAbortRequest, user: CurrentUser, session: DbSession) -> OkResponse:
+async def abort_upload(
+    payload: UploadAbortRequest, user: CurrentUser, session: DbSession
+) -> OkResponse:
     meeting_id = _meeting_id_from_key(payload.object_key)
     if meeting_id is None:
         raise ForbiddenError("This upload cannot be aborted.")
@@ -192,6 +190,7 @@ async def upload_complete(
     await session.refresh(meeting)
 
     if payload.start_processing:
+
         def _start(meeting_id: uuid.UUID) -> None:
             with session_scope() as sync_session:
                 target = pipeline.get_meeting_for_update(sync_session, meeting_id)

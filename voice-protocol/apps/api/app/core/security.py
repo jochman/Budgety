@@ -7,7 +7,7 @@ import re
 import secrets
 import unicodedata
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import bcrypt
@@ -42,7 +42,7 @@ def create_access_token(
     extra_claims: dict[str, Any] | None = None,
     ttl_seconds: int | None = None,
 ) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     ttl = ttl_seconds if ttl_seconds is not None else settings.access_token_ttl_seconds
     payload: dict[str, Any] = {
         "sub": subject,

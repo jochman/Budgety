@@ -70,7 +70,7 @@ def build_chunks(
     """
     if not lines:
         return []
-    budget = max(500, max_tokens)
+    budget = max(100, max_tokens)
     chunks: list[Chunk] = []
     current: list[TranscriptLine] = []
     current_tokens = 0

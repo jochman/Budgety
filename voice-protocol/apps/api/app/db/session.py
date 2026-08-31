@@ -12,7 +12,12 @@ from functools import lru_cache
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
@@ -20,7 +25,8 @@ from app.core.config import settings
 
 def _engine_kwargs(url: str) -> dict:
     if url.startswith("sqlite"):
-        return {"echo": settings.db_echo}
+        # Workers and threadpool calls share the file across threads.
+        return {"echo": settings.db_echo, "connect_args": {"check_same_thread": False}}
     return {
         "echo": settings.db_echo,
         "pool_size": settings.db_pool_size,

@@ -66,9 +66,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Voice Protocol API",
         version="1.0.0",
-        description=(
-            "Meeting transcription, speaker diarization and structured meeting analysis."
-        ),
+        description=("Meeting transcription, speaker diarization and structured meeting analysis."),
         docs_url="/docs",
         openapi_url="/openapi.json",
         lifespan=lifespan,
@@ -115,7 +113,10 @@ def _register_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         request_id = getattr(request.state, "request_id", None)
         fields = [
-            {"field": ".".join(str(part) for part in error.get("loc", [])[1:]), "issue": error.get("msg")}
+            {
+                "field": ".".join(str(part) for part in error.get("loc", [])[1:]),
+                "issue": error.get("msg"),
+            }
             for error in exc.errors()[:10]
         ]
         return JSONResponse(
@@ -131,9 +132,7 @@ def _register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(StarletteHTTPException)
-    async def handle_http_exception(
-        request: Request, exc: StarletteHTTPException
-    ) -> JSONResponse:
+    async def handle_http_exception(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         request_id = getattr(request.state, "request_id", None)
         code = {
             401: ErrorCode.UNAUTHENTICATED,

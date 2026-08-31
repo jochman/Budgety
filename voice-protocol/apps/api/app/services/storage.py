@@ -190,11 +190,11 @@ class StorageService:
         except (ClientError, BotoCoreError) as exc:
             raise StorageError("Storage is unavailable.", internal_detail=f"upload: {exc}")
 
-    def put_bytes(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
+    def put_bytes(
+        self, key: str, data: bytes, content_type: str = "application/octet-stream"
+    ) -> None:
         try:
-            self.client.put_object(
-                Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
-            )
+            self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
         except (ClientError, BotoCoreError) as exc:
             raise StorageError("Storage is unavailable.", internal_detail=f"put_object: {exc}")
 
@@ -233,6 +233,20 @@ def _build_client(endpoint: str | None) -> Any:
     )
 
 
-@lru_cache
+_default_storage: StorageService | None = None
+_storage_override: StorageService | None = None
+
+
 def get_storage() -> StorageService:
-    return StorageService()
+    """Process-wide storage accessor (overridable in tests)."""
+    global _default_storage
+    if _storage_override is not None:
+        return _storage_override
+    if _default_storage is None:
+        _default_storage = StorageService()
+    return _default_storage
+
+
+def set_storage_override(service: StorageService | None) -> None:
+    global _storage_override
+    _storage_override = service

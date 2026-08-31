@@ -267,8 +267,9 @@ class MediaUrlOut(BaseModel):
 
 class WorkspaceSettingsUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=200)
-    retention_policy: Literal[
-        "keep_forever", "delete_recording_after_days", "delete_everything_after_days"
-    ] | None = None
+    retention_policy: (
+        Literal["keep_forever", "delete_recording_after_days", "delete_everything_after_days"]
+        | None
+    ) = None
     retention_days: int | None = Field(default=None, ge=1, le=3650)
     default_template: ProtocolTemplateKey | None = None

@@ -172,9 +172,7 @@ class Meeting(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     action_items: Mapped[list[ActionItem]] = relationship(
         back_populates="meeting", cascade="all, delete-orphan"
     )
-    risks: Mapped[list[Risk]] = relationship(
-        back_populates="meeting", cascade="all, delete-orphan"
-    )
+    risks: Mapped[list[Risk]] = relationship(back_populates="meeting", cascade="all, delete-orphan")
     open_questions: Mapped[list[OpenQuestion]] = relationship(
         back_populates="meeting", cascade="all, delete-orphan"
     )

@@ -8,7 +8,7 @@ user-edited action items — live in one place.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -70,7 +70,11 @@ def build_request(session: Session, meeting: Meeting) -> AnalysisRequest:
             segment_id=str(segment.id),
             start=segment.start_seconds,
             end=segment.end_seconds,
-            speaker=names.get(segment.speaker_id, "Unknown speaker"),
+            speaker=(
+                names.get(segment.speaker_id, "Unknown speaker")
+                if segment.speaker_id
+                else "Unknown speaker"
+            ),
             text=segment.text.strip(),
         )
         for segment in segments
@@ -106,7 +110,7 @@ def persist(session: Session, meeting: Meeting, result: AnalysisResult) -> Meeti
     analysis.participants = [item.model_dump(mode="json") for item in output.participants]
     analysis.template_key = meeting.template_key
     analysis.template_fields = output.template_fields or None
-    analysis.generated_at = datetime.now(timezone.utc)
+    analysis.generated_at = datetime.now(UTC)
     analysis.model_name = result.model
     analysis.provider = result.provider
     analysis.prompt_version = result.prompt_version
@@ -147,65 +151,65 @@ def persist(session: Session, meeting: Meeting, result: AnalysisResult) -> Meeti
     )
     session.flush()
 
-    for item in output.decisions:
-        ids, primary = evidence(item.evidence_segment_ids)
+    for decision in output.decisions:
+        ids, primary = evidence(decision.evidence_segment_ids)
         session.add(
             Decision(
                 meeting_id=meeting.id,
-                text=item.text,
-                timestamp_seconds=item.timestamp_seconds,
+                text=decision.text,
+                timestamp_seconds=decision.timestamp_seconds,
                 transcript_segment_id=primary,
                 evidence_segment_ids=ids or None,
-                confidence=item.confidence,
-                is_explicit=item.is_explicit,
+                confidence=decision.confidence,
+                is_explicit=decision.is_explicit,
             )
         )
 
-    for item in output.risks:
-        ids, primary = evidence(item.evidence_segment_ids)
+    for risk in output.risks:
+        ids, primary = evidence(risk.evidence_segment_ids)
         session.add(
             Risk(
                 meeting_id=meeting.id,
-                text=item.text,
-                timestamp_seconds=item.timestamp_seconds,
+                text=risk.text,
+                timestamp_seconds=risk.timestamp_seconds,
                 transcript_segment_id=primary,
                 evidence_segment_ids=ids or None,
-                severity=item.severity,
+                severity=risk.severity,
             )
         )
 
-    for item in output.open_questions:
-        ids, primary = evidence(item.evidence_segment_ids)
+    for question in output.open_questions:
+        ids, primary = evidence(question.evidence_segment_ids)
         session.add(
             OpenQuestion(
                 meeting_id=meeting.id,
-                text=item.text,
-                timestamp_seconds=item.timestamp_seconds,
+                text=question.text,
+                timestamp_seconds=question.timestamp_seconds,
                 transcript_segment_id=primary,
                 evidence_segment_ids=ids or None,
             )
         )
 
-    for item in output.action_items:
-        ids, primary = evidence(item.evidence_segment_ids)
+    for action in output.action_items:
+        ids, primary = evidence(action.evidence_segment_ids)
         owner_id = (
-            uuid.UUID(item.owner_speaker_id)
-            if item.owner_speaker_id and item.owner_speaker_id in speaker_ids
+            uuid.UUID(action.owner_speaker_id)
+            if action.owner_speaker_id and action.owner_speaker_id in speaker_ids
             else None
         )
         session.add(
             ActionItem(
                 meeting_id=meeting.id,
                 owner_speaker_id=owner_id,
-                owner_text=None if owner_id else item.owner_name,
-                description=item.description,
-                due_date=item.due_date,
-                due_date_text=item.due_date_text,
+                owner_text=None if owner_id else action.owner_name,
+                description=action.description,
+                due_date=action.due_date,
+                due_date_text=action.due_date_text,
                 status=ActionItemStatus.OPEN,
-                timestamp_seconds=item.timestamp_seconds,
+                timestamp_seconds=action.timestamp_seconds,
                 transcript_segment_id=primary,
                 evidence_segment_ids=ids or None,
-                is_explicit=item.is_explicit,
+                is_explicit=action.is_explicit,
             )
         )
 

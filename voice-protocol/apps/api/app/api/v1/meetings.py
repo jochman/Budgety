@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
@@ -17,7 +17,6 @@ from starlette.concurrency import run_in_threadpool
 from app.api.deps import (
     CurrentUser,
     DbSession,
-    MeetingAccess,
     MeetingDep,
     PaginationDep,
     require_role,
@@ -115,23 +114,18 @@ async def list_meetings(
     if status:
         filters.append(Meeting.status == status)
 
-    total = (
-        await session.execute(select(func.count(Meeting.id)).where(*filters))
-    ).scalar_one()
+    total = (await session.execute(select(func.count(Meeting.id)).where(*filters))).scalar_one()
     rows = (
-        (
-            await session.execute(
-                select(Meeting, func.count(Speaker.id))
-                .outerjoin(Speaker, Speaker.meeting_id == Meeting.id)
-                .where(*filters)
-                .group_by(Meeting.id)
-                .order_by(Meeting.created_at.desc())
-                .limit(page.limit)
-                .offset(page.offset)
-            )
+        await session.execute(
+            select(Meeting, func.count(Speaker.id))
+            .outerjoin(Speaker, Speaker.meeting_id == Meeting.id)
+            .where(*filters)
+            .group_by(Meeting.id)
+            .order_by(Meeting.created_at.desc())
+            .limit(page.limit)
+            .offset(page.offset)
         )
-        .all()
-    )
+    ).all()
     items = []
     for meeting, speaker_count in rows:
         item = MeetingListItem.model_validate(meeting)
@@ -172,10 +166,10 @@ async def delete_meeting(access: MeetingDep, session: DbSession) -> OkResponse:
     require_role(access, WorkspaceRole.MEMBER)
     meeting = access.meeting
     meeting_id, workspace_id = meeting.id, meeting.workspace_id
-    meeting.deleted_at = datetime.now(timezone.utc)
+    meeting.deleted_at = datetime.now(UTC)
     meeting.recording_object_key = None
     meeting.normalized_audio_object_key = None
-    meeting.recording_deleted_at = datetime.now(timezone.utc)
+    meeting.recording_deleted_at = datetime.now(UTC)
     await session.commit()
     await run_in_threadpool(retention.purge_meeting_objects, meeting_id, workspace_id)
     logger.info("meeting.deleted", meeting_id=str(meeting_id))
@@ -271,20 +265,16 @@ async def retry_meeting(
 
 async def build_status(session: AsyncSession, meeting: Meeting) -> ProcessingStatusOut:
     jobs = (
-        (
-            await session.execute(
-                select(ProcessingJob).where(ProcessingJob.meeting_id == meeting.id)
-            )
-        )
+        (await session.execute(select(ProcessingJob).where(ProcessingJob.meeting_id == meeting.id)))
         .scalars()
         .all()
     )
     order = {stage.value: index for index, stage in enumerate(ProcessingStage)}
     jobs = sorted(jobs, key=lambda job: order.get(job.stage, 99))
-    elapsed = None
-    if meeting.processing_started_at:
-        end = meeting.processing_completed_at or datetime.now(timezone.utc)
-        elapsed = (end - meeting.processing_started_at).total_seconds()
+    elapsed = pipeline.elapsed_seconds(
+        meeting.processing_started_at,
+        meeting.processing_completed_at or datetime.now(UTC),
+    )
     return ProcessingStatusOut(
         meeting_id=meeting.id,
         status=meeting.status,

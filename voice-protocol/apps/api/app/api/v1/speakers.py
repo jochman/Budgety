@@ -71,9 +71,7 @@ async def rename_speaker(
 ) -> SpeakerOut:
     speaker = (
         await session.execute(
-            select(Speaker).where(
-                Speaker.id == speaker_id, Speaker.meeting_id == access.meeting.id
-            )
+            select(Speaker).where(Speaker.id == speaker_id, Speaker.meeting_id == access.meeting.id)
         )
     ).scalar_one_or_none()
     if speaker is None:
@@ -150,9 +148,7 @@ async def stream_speaker_sample(
     """Authenticated, byte-range capable voice sample stream."""
     speaker = (
         await session.execute(
-            select(Speaker).where(
-                Speaker.id == speaker_id, Speaker.meeting_id == access.meeting.id
-            )
+            select(Speaker).where(Speaker.id == speaker_id, Speaker.meeting_id == access.meeting.id)
         )
     ).scalar_one_or_none()
     if speaker is None:

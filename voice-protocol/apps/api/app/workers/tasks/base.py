@@ -26,6 +26,24 @@ from app.services import pipeline
 logger = get_logger(__name__)
 
 
+def run_async(coro: Any) -> Any:
+    """Run a coroutine from synchronous worker code.
+
+    Celery workers have no event loop, but the same task can be executed
+    eagerly from async code (local development, tests), where ``asyncio.run``
+    would explode. In that case the coroutine runs on its own loop in a thread.
+    """
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(asyncio.run, coro).result()
+
+
 @dataclass(slots=True)
 class StageContext:
     meeting_id: uuid.UUID

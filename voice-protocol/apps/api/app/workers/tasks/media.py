@@ -275,9 +275,7 @@ def _render_speaker_samples(
     """Cut a short voice sample per speaker so the naming UI can play them."""
     with session_scope() as session:
         speakers = (
-            session.execute(select(Speaker).where(Speaker.meeting_id == meeting_id))
-            .scalars()
-            .all()
+            session.execute(select(Speaker).where(Speaker.meeting_id == meeting_id)).scalars().all()
         )
         windows = [
             (speaker.id, speaker.sample_start, speaker.sample_end)

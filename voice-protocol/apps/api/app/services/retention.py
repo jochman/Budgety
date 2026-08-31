@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,7 +40,7 @@ def delete_recording(
     store.delete(meeting.normalized_audio_object_key)
     meeting.recording_object_key = None
     meeting.normalized_audio_object_key = None
-    meeting.recording_deleted_at = datetime.now(timezone.utc)
+    meeting.recording_deleted_at = datetime.now(UTC)
     session.flush()
 
 
@@ -59,15 +59,15 @@ def soft_delete_meeting(
     purge_meeting_objects(meeting.id, meeting.workspace_id, storage)
     meeting.recording_object_key = None
     meeting.normalized_audio_object_key = None
-    meeting.recording_deleted_at = datetime.now(timezone.utc)
-    meeting.deleted_at = datetime.now(timezone.utc)
+    meeting.recording_deleted_at = datetime.now(UTC)
+    meeting.deleted_at = datetime.now(UTC)
     session.flush()
 
 
 def apply_retention(
     session: Session, *, now: datetime | None = None, storage: StorageService | None = None
 ) -> RetentionReport:
-    moment = now or datetime.now(timezone.utc)
+    moment = now or datetime.now(UTC)
     store = storage or get_storage()
     report = RetentionReport()
 

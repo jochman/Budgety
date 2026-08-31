@@ -101,7 +101,11 @@ async def build_export(
         )
         transcript = [
             ExportSegment(
-                speaker=names.get(segment.speaker_id, "Unknown speaker"),
+                speaker=(
+                    names.get(segment.speaker_id, "Unknown speaker")
+                    if segment.speaker_id
+                    else "Unknown speaker"
+                ),
                 start_seconds=segment.start_seconds,
                 text=segment.text,
             )
@@ -135,7 +139,9 @@ async def build_export(
                 text=item.description,
                 timestamp_seconds=item.timestamp_seconds,
                 extra={
-                    "owner": names.get(item.owner_speaker_id) if item.owner_speaker_id else item.owner_text,
+                    "owner": names.get(item.owner_speaker_id)
+                    if item.owner_speaker_id
+                    else item.owner_text,
                     "due": item.due_date.isoformat() if item.due_date else item.due_date_text,
                     "status": item.status,
                 },
