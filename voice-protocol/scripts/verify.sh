@@ -7,7 +7,7 @@
 #   ./scripts/verify.sh web          # frontend only
 set -uo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 SCOPE="${1:-all}"
 
 VENV="apps/api/.venv"

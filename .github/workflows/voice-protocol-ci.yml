@@ -1,0 +1,211 @@
+name: voice-protocol ci
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - 'voice-protocol/**'
+      - '.github/workflows/voice-protocol-ci.yml'
+  pull_request:
+    paths:
+      - 'voice-protocol/**'
+      - '.github/workflows/voice-protocol-ci.yml'
+  workflow_dispatch:
+
+# A new push supersedes an in-flight run on the same ref.
+concurrency:
+  group: voice-protocol-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: voice-protocol
+
+env:
+  PYTHON_VERSION: '3.12'
+  NODE_VERSION: '20'
+
+jobs:
+  api:
+    name: api (lint, types, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: voice-protocol/apps/api/pyproject.toml
+
+      # The [ai] extra is deliberately excluded: torch and pyannote are ~3 GB
+      # and the tests stub every model. See apps/api/tests/conftest.py.
+      - name: Install
+        run: pip install -e "apps/api[dev]"
+
+      - name: Ruff lint
+        run: ruff check apps/api
+
+      - name: Ruff format
+        run: ruff format --check apps/api
+
+      - name: Mypy
+        working-directory: voice-protocol/apps/api
+        run: mypy app
+
+      - name: Pytest
+        working-directory: voice-protocol/apps/api
+        run: pytest --cov=app --cov-report=term-missing --cov-report=xml
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-coverage
+          path: voice-protocol/apps/api/coverage.xml
+          if-no-files-found: ignore
+
+  web:
+    name: web (lint, types, tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: voice-protocol/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck --workspaces --if-present
+
+      - name: Lint
+        run: npm run lint --workspace @voice-protocol/web
+
+      - name: Test
+        run: npm run test --workspace @voice-protocol/web
+
+      - name: Build
+        run: npm run build
+        env:
+          # Auth.js needs a secret to initialise even when no request is served.
+          AUTH_SECRET: ci-build-placeholder
+
+  migrations:
+    name: migrations apply cleanly
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: voice
+          POSTGRES_PASSWORD: voice
+          POSTGRES_DB: voice_protocol
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U voice"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: voice-protocol/apps/api/pyproject.toml
+
+      - name: Install
+        run: pip install -e "apps/api[dev]"
+
+      # The unit suite runs on SQLite, so this is the only place a migration
+      # meets real PostgreSQL. Downgrade too, or rollbacks are untested.
+      - name: Upgrade then downgrade
+        working-directory: voice-protocol/apps/api
+        env:
+          DATABASE_URL: postgresql+psycopg://voice:voice@localhost:5432/voice_protocol
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+
+      - name: Fail if models drifted from migrations
+        working-directory: voice-protocol/apps/api
+        env:
+          DATABASE_URL: postgresql+psycopg://voice:voice@localhost:5432/voice_protocol
+        run: |
+          alembic check
+
+  images:
+    name: docker build (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            dockerfile: infrastructure/docker/api.Dockerfile
+          - image: web
+            dockerfile: infrastructure/docker/web.Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Build only, never push, on PRs. The worker-ai image is excluded here
+      # because pulling torch takes longer than the rest of CI combined; it is
+      # built on release and on a nightly schedule instead.
+      - uses: docker/build-push-action@v6
+        with:
+          context: voice-protocol
+          file: voice-protocol/${{ matrix.dockerfile }}
+          push: false
+          load: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  manifests:
+    name: kubernetes manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL -o /tmp/kubeconform.tar.gz \
+            https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp
+          sudo mv /tmp/kubeconform /usr/local/bin/
+
+      - name: Render and validate
+        run: |
+          # kubectl ships kustomize; render the overlay the way a deploy would.
+          kubectl kustomize infrastructure/kubernetes/overlays/production > /tmp/rendered.yaml
+          # KEDA and cert-manager CRDs are not in the standard schema set.
+          kubeconform -strict -summary \
+            -ignore-missing-schemas \
+            -schema-location default \
+            /tmp/rendered.yaml
+
+      - name: Validate compose files
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ai config --quiet
+
+  shell:
+    name: shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: |
+          sudo apt-get update && sudo apt-get install -y shellcheck
+          shellcheck scripts/*.sh infrastructure/docker/*.sh
