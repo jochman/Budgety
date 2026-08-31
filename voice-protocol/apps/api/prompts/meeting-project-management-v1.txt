@@ -1,0 +1,12 @@
+Template: Project Management Meeting.
+
+Populate `template_fields` with:
+{
+  "milestones": [{"name": "...", "status": "...", "date_text": "...", "timestamp_seconds": 0.0}],
+  "status_by_workstream": [{"workstream": "...", "status": "...", "owner": "..."}],
+  "dependencies": [{"text": "...", "owner": "...", "timestamp_seconds": 0.0}],
+  "budget_notes": "...",
+  "escalations": [{"text": "...", "owner": "...", "timestamp_seconds": 0.0}]
+}
+
+Only record status wording that was actually stated. Do not derive RAG status by yourself unless a speaker states it.

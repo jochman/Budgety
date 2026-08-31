@@ -1,0 +1,10 @@
+Template: General Meeting.
+
+Focus on the flow of discussion, the agreements reached and what happens next.
+Populate `template_fields` with:
+{
+  "agenda": ["..."],
+  "attendee_notes": "...",
+  "follow_up_meeting": "..." 
+}
+Leave any field out when the transcript does not support it.

@@ -1,0 +1,25 @@
+Write the formal meeting protocol (minutes) in Markdown, in {{language}}.
+
+Use only the structured meeting record below. Do not add facts, owners, deadlines or conclusions that are not present in it. Keep every timestamp exactly as given.
+
+Required structure:
+
+# {{title}}
+
+**Date:** {{date}}  •  **Duration:** {{duration}}  •  **Participants:** {{participants}}
+
+## Executive summary
+## Discussion
+(one subsection per topic, referencing timestamps as `[hh:mm:ss]`)
+## Decisions
+(bullet list, each ending with its source timestamp)
+## Action items
+(Markdown table: Owner | Action | Due | Source)
+## Risks
+## Open questions
+## Next steps
+
+Structured meeting record:
+{{record}}
+
+Return Markdown only, no code fences.

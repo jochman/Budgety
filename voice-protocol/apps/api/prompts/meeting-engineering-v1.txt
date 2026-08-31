@@ -1,0 +1,17 @@
+Template: Engineering Meeting.
+
+In addition to the standard structure, extract engineering specifics into `template_fields`:
+{
+  "software_version": "e.g. 5.10.2",
+  "hardware_version": "...",
+  "vehicle_or_system": "...",
+  "test_results": [{"scope": "...", "result": "...", "timestamp_seconds": 0.0}],
+  "blockers": [{"text": "...", "owner": "...", "timestamp_seconds": 0.0}],
+  "issues": [{"id": "ticket or description", "text": "...", "owner": "...", "timestamp_seconds": 0.0}],
+  "next_steps": [{"text": "...", "owner": "...", "deadline_text": "..."}]
+}
+
+Rules specific to this template:
+- Version numbers, part numbers and ticket ids must be copied verbatim from the transcript. Never normalise or guess them.
+- Omit a field entirely when the transcript does not mention it. An empty list is better than a plausible invention.
+- Test results must state what was tested and the stated outcome only.

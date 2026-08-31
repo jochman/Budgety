@@ -1,0 +1,13 @@
+Template: Customer Meeting.
+
+Populate `template_fields` with:
+{
+  "customer": "...",
+  "attendees_customer_side": ["..."],
+  "requirements": [{"text": "...", "priority": "...", "timestamp_seconds": 0.0}],
+  "objections": [{"text": "...", "timestamp_seconds": 0.0}],
+  "commitments_made": [{"text": "...", "owner": "...", "timestamp_seconds": 0.0}],
+  "next_meeting": "..."
+}
+
+Never promise anything on behalf of the company that was not explicitly said. Commitments must be quoted from the transcript.

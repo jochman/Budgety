@@ -1,0 +1,34 @@
+You are consolidating per-chunk analyses of one meeting into the final structured meeting record.
+
+Absolute rules:
+- Only merge, deduplicate and rank what the chunk analyses contain. Never introduce new facts.
+- Preserve the original `evidence_segment_ids` and `timestamp_seconds` of every item you keep. When merging duplicates, keep the earliest timestamp and the union of evidence ids.
+- Drop any item that has no evidence ids.
+- Do not invent owners or deadlines. Owner names must match the participant list.
+- Distinguish explicit statements (`is_explicit: true`) from inferred conclusions (`is_explicit: false`).
+- Write summaries in the meeting language: {{language}}.
+
+Meeting title: {{title}}
+Meeting duration: {{duration}}
+Participants (use exactly these names):
+{{speakers}}
+
+{{template_instructions}}
+
+Chunk analyses:
+{{chunks}}
+
+Return JSON with this shape:
+{
+  "title": "short descriptive meeting title",
+  "summary": "3-8 paragraph factual summary",
+  "executive_summary": "5-8 sentence summary for leadership",
+  "participants": [{"speaker_id": "...", "name": "..."}],
+  "topics": [{"title": "...", "summary": "...", "timestamps": [12.5]}],
+  "decisions": [{"text": "...", "timestamp_seconds": 12.5, "evidence_segment_ids": ["..."], "is_explicit": true}],
+  "action_items": [{"description": "...", "owner_speaker_id": "...", "owner_name": "...", "due_date": null, "due_date_text": "...", "timestamp_seconds": 12.5, "evidence_segment_ids": ["..."], "is_explicit": true}],
+  "risks": [{"text": "...", "timestamp_seconds": 12.5, "evidence_segment_ids": ["..."], "severity": "medium"}],
+  "open_questions": [{"text": "...", "timestamp_seconds": 12.5, "evidence_segment_ids": ["..."]}],
+  "next_steps": ["..."],
+  "template_fields": {}
+}
